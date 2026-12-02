@@ -32,7 +32,7 @@ h1{font-size:17px;margin:0;font-weight:700}
 .pos{color:var(--bull)}.neg{color:var(--bear)}
 .gwrap{text-align:center}
 .gwrap svg{width:100%;max-width:230px;height:auto;display:block;margin:0 auto}
-#gAll svg,#gEntry svg,#gScalp svg{max-width:300px}
+#gAll svg,#gEntry svg,#gScalp svg,#gDrive svg{max-width:300px}
 .callword.watch{color:var(--warn)}.scalpBox{border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px}
 .needle{transition:transform .9s cubic-bezier(.2,.8,.2,1);transform-origin:100px 100px}
 .gname{font-size:12px;font-weight:650;color:var(--text);margin-bottom:2px;text-align:left}
@@ -59,6 +59,13 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
 .banner{border:1px solid rgba(245,158,11,.4);background:rgba(245,158,11,.09);color:#f5d19b;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0 2px}
 .note2{font-size:12px;color:#f5d19b;margin-top:6px}
 .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+select{background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 9px;font:15px inherit;width:100%}
+.split{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--line);margin-top:10px}
+.split i{display:block;height:100%;margin:0}
+.split .buy{background:var(--bull)}.split .sell{background:var(--bear)}
+.splitLabs{display:flex;justify-content:space-between;font-size:11px;margin-top:4px;font-family:var(--mono);color:var(--muted)}
+.driveLvl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--card2);border:1px solid var(--line);border-radius:10px;margin-top:6px;font-size:13px}
+.driveLvl .px{font:700 15px/1.2 var(--mono)}
 </style>
 </head>
 <body>
@@ -66,7 +73,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
 <header>
   <h1>BTC Live Order Flow <span class="sub" id="clock"></span></h1>
   <div class="feeds">
-    <div class="feed"><span class="dot" id="dCb"></span>Coinbase <span id="fCb">…</span></div>
+    <div class="feed"><span class="dot" id="dPrim"></span><span id="nPrim">Binance US</span> <span id="fPrim">…</span></div>
     <div class="feed"><span class="dot" id="dKr"></span>Kraken <span id="fKr">…</span></div>
     <div class="feed"><span class="dot" id="dK"></span>Kalshi target <span id="fK">…</span></div>
   </div>
@@ -155,6 +162,34 @@ Fees assumed: Kalshi taker fee 0.07 × contracts × p × (1−p), rounded up to 
     <div class="meters" id="meters"></div>
   </div>
 
+  <!-- DRIVE -->
+  <div class="card span3" id="driveCard">
+    <h2>Drive (bids vs asks, ±0.5% of mid)</h2>
+    <div class="entryTop">
+      <div>
+        <div class="callword wait" id="drCall">—</div>
+        <div class="strength" id="drStrength"></div>
+      </div>
+    </div>
+    <div class="why" id="drWhy">Waiting for live order books…</div>
+    <div class="entryGrid">
+      <div class="gwrap" id="gDrive"></div>
+      <div>
+        <div class="kv" style="margin-top:0">
+          <div>Buy orders (bids)</div><div id="drBids">—</div>
+          <div>Sell orders (asks)</div><div id="drAsks">—</div>
+          <div>Taker buys 60s</div><div id="drTBuy">—</div>
+          <div>Taker sells 60s</div><div id="drTSell">—</div>
+        </div>
+        <div class="split" id="drSplit" aria-hidden="true"><i class="buy" style="width:50%"></i><i class="sell" style="width:50%"></i></div>
+        <div class="splitLabs"><span class="pos" id="drSplitB">Buys —</span><span class="neg" id="drSplitA">Sells —</span></div>
+      </div>
+    </div>
+    <div class="sub" style="margin-top:10px">Heaviest $10 buckets within ±1% of mid, primary feed + Kraken</div>
+    <div class="driveLvl" id="drBidWall"><span>Biggest bid</span><span>—</span></div>
+    <div class="driveLvl" id="drAskWall"><span>Biggest ask</span><span>—</span></div>
+  </div>
+
   <div class="card span2">
     <h2>Price vs target, this window</h2>
     <svg class="chart" id="cPrice" viewBox="0 0 600 170" preserveAspectRatio="none" style="height:170px"></svg>
@@ -164,7 +199,7 @@ Fees assumed: Kalshi taker fee 0.07 × contracts × p × (1−p), rounded up to 
   <div class="card">
     <h2>Orders coming &amp; going (BTC)</h2>
     <table id="tFlow"><thead><tr><th></th><th>1 s</th><th>10 s</th><th>60 s</th></tr></thead><tbody></tbody></table>
-    <div class="sub" style="margin-top:6px">Book changes within ±0.25% of price, Coinbase + Kraken. "Pulled" = size removed minus what was filled.</div>
+    <div class="sub" style="margin-top:6px" id="flowNote">Book changes within ±0.25% of price, primary feed + Kraken. "Pulled" = size removed minus what was filled.</div>
   </div>
 
   <div class="card span2">
@@ -195,6 +230,12 @@ Fees assumed: Kalshi taker fee 0.07 × contracts × p × (1−p), rounded up to 
   <div class="card span3">
     <h2>Settings</h2>
     <div class="inputs" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+      <div><label>Primary exchange feed</label>
+        <select id="sFeed">
+          <option value="bn">Binance US (BTCUSDT)</option>
+          <option value="cb">Coinbase (BTC-USD)</option>
+        </select>
+      </div>
       <div><label>Whale trade ≥ BTC</label><input id="sWT" inputmode="decimal"></div>
       <div><label>Whale order ≥ BTC</label><input id="sWO" inputmode="decimal"></div>
       <div><label>Edge needed (pts)</label><input id="sThr" inputmode="decimal"></div>
@@ -208,8 +249,9 @@ Fees assumed: Kalshi taker fee 0.07 × contracts × p × (1−p), rounded up to 
     <details style="margin-top:10px"><summary>How the meters work</summary>
       <div class="sub" style="margin-top:6px;line-height:1.5">
       Book pressure: resting bid vs ask size within 0.1% and 0.5% of price. Order flow: over 30 s, (bids added − bids pulled) − (asks added − asks pulled). Taker flow: market buys vs sells filled, 10 s and 60 s. Whales: trades and single orders above the whale sizes over 3 min (big quotes must rest 10 s to count, which filters market-maker flicker). Momentum: 10 s, 1 min and 5 min returns scaled by volatility. Trend: net 5-min move divided by total path travelled. Overall = 15% book, 20% order flow, 25% taker, 10% whales, 20% momentum, 10% trend. Each meter is smoothed over a few seconds.<br><br>
+      Drive: 70% resting bid vs ask size within ±0.5% of mid, plus 30% 60-second taker buys vs sells, on a −100 (sells driving) to +100 (buys driving) scale. Volume is combined across the primary exchange and Kraken. Heaviest levels are the $10 price buckets with the most resting size within ±1% of mid.<br><br>
       Entry: P(Up) = Φ(ln(price/target) / (σ·√t) + 0.5·overall/100), with t = minutes left adjusted for Kalshi's 60-second settlement average. GO when P is between 62% and 95% (or 5–38% for Down) and the overall meter agrees; never in the last minute. With Kalshi prices it also needs edge = P − price − fee ≥ the threshold, and the side must cost 5–95¢. "Pay at most" is the highest price that still clears the threshold.<br><br>
-      Target: from Kalshi when a proxy is set, otherwise the 60-second average Coinbase price just before the window opened (Kalshi's rule uses the CF Benchmarks index, so it can differ by a few dollars). Type the exact target from Kalshi into the override box for best results.
+      Target: from Kalshi when a proxy is set, otherwise the 60-second average from the primary feed (Binance US BTCUSDT or Coinbase BTC-USD) just before the window opened (Kalshi's rule uses the CF Benchmarks index, so it can differ by a few dollars). Type the exact target from Kalshi into the override box for best results.
       </div>
     </details>
   </div>
@@ -221,7 +263,12 @@ Fees assumed: Kalshi taker fee 0.07 × contracts × p × (1−p), rounded up to 
 "use strict";
 const $ = (id) => document.getElementById(id);
 const CB_WS = "wss://ws-feed.exchange.coinbase.com", CB_REST = "https://api.exchange.coinbase.com/products/BTC-USD";
+const BN_WS = "wss://stream.binance.us/stream", BN_REST = "https://api.binance.us/api/v3", BN_SYM = "BTCUSDT";
+const BN_STREAMS = "btcusdt@aggTrade/btcusdt@depth@100ms/btcusdt@bookTicker";
 const KR_WS = "wss://ws.kraken.com/v2";
+const DRIVE_BAND = 0.005;  // ±0.5% of mid for Drive volume
+const DRIVE_WALL = 0.01;   // ±1% of mid for heaviest levels
+const DRIVE_BUCKET = 10;   // $10 price buckets
 const SERIES = "KXBTC15M";
 const BAND = 0.0025;
 const REST_MS = 10000; // a big quote must rest this long to count as a whale order // book changes counted within ±0.25% of price
@@ -229,7 +276,10 @@ const SC_DEF = { buy: 2, sell: 7, min: 5, hold: 120 }; // scalp defaults (¢, ¢
 const SC_FLOW = 20; // short-term flow toward the cheap side needed to fire
 const WEIGHTS = { book: 0.15, oflow: 0.20, taker: 0.25, whale: 0.10, mom: 0.20, trend: 0.10 };
 const cfg = { wt: +(localStorage.getItem("wt") || 1), wo: +(localStorage.getItem("wo") || 10), thr: +(localStorage.getItem("thr") || 5), proxy: localStorage.getItem("kalshiProxy") || "", late: false,
+  feed: localStorage.getItem("primaryFeed") === "cb" ? "cb" : "bn",
   scBuy: +(localStorage.getItem("scBuy") || SC_DEF.buy), scSell: +(localStorage.getItem("scSell") || SC_DEF.sell), scMin: +(localStorage.getItem("scMin") || SC_DEF.min), scHold: +(localStorage.getItem("scHold") || SC_DEF.hold) };
+const primaryEx = () => cfg.feed === "cb" ? "cb" : "bn";
+const feedName = () => cfg.feed === "cb" ? "Coinbase" : "Binance US";
 // debug: ?now=2026-11-23T13:04:00-08:00 shifts the clock for the entry rules
 const NOW_OFF = (() => { const q = new URLSearchParams(location.search).get("now"); const t = q ? Date.parse(q) : NaN; return isFinite(t) ? t - Date.now() : 0; })();
 const nowMs = () => Date.now() + NOW_OFF;
@@ -239,8 +289,8 @@ const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.
 // ---------- state ----------
 const S = {
   price: null, bid: null, ask: null,
-  books: { cb: { bids: new Map(), asks: new Map(), ready: false }, kr: { bids: new Map(), asks: new Map(), ready: false } },
-  feed: { cb: { ok: false, last: 0 }, kr: { ok: false, last: 0 } },
+  books: { cb: { bids: new Map(), asks: new Map(), ready: false }, bn: { bids: new Map(), asks: new Map(), ready: false }, kr: { bids: new Map(), asks: new Map(), ready: false } },
+  feed: { cb: { ok: false, last: 0 }, bn: { ok: false, last: 0 }, kr: { ok: false, last: 0 } },
   hist: [],        // closed 1-second buckets
   cur: null,
   candles: [],     // [t, o, h, l, c]
@@ -248,7 +298,8 @@ const S = {
   whales: [],
   agg: new Map(),  // taker order aggregation for whale detection
   bigAdds: new Map(), bigSince: new Map(),
-  meters: { book: 0, oflow: 0, taker: 0, whale: 0, mom: 0, trend: 0, all: 0, scalp: 0 },
+  meters: { book: 0, oflow: 0, taker: 0, whale: 0, mom: 0, trend: 0, all: 0, scalp: 0, drive: 0 },
+  drive: null,
   sc: null,        // active scalp
   raw: {},
   k: { base: null, ok: false, market: null, last: 0, err: "", nextProbe: 0 },
@@ -299,7 +350,7 @@ function confirmBigAdds() { const now = Date.now(); const b = B();
     if (cur >= a.size * 0.8) { if (a.side === "bid") b.wBidAdd += a.size; else b.wAskAdd += a.size; whale({ ex: a.ex, kind: "add", side: a.side, size: a.size, price: a.price }); } } }
 function onTrade(ex, takerBuy, size, price, key) {
   const b = B(); if (takerBuy) b.buy += size; else b.sell += size;
-  if (!S.price || ex === "cb") S.price = price;
+  if (!S.price || ex === primaryEx()) S.price = price;
   const k = ex + ":" + key; const now = Date.now(); let a = S.agg.get(k);
   if (!a) { a = { size: 0, t: now, done: false }; S.agg.set(k, a); }
   a.size += size;
@@ -309,9 +360,16 @@ function onTrade(ex, takerBuy, size, price, key) {
 function whale(e) { e.t = Date.now(); S.whales.unshift(e); if (S.whales.length > 60) S.whales.length = 60; }
 
 // ---------- Coinbase ----------
-let cbRetry = 1000;
+let cbWs = null, cbRetry = 1000;
+function disconnectCb() {
+  const ws = cbWs; cbWs = null; S.feed.cb.ok = false; const bk = S.books.cb; bk.ready = false; bk.bids.clear(); bk.asks.clear();
+  if (ws) { try { ws.onclose = ws.onmessage = ws.onerror = null; ws.close(); } catch {} }
+}
 function connectCb() {
+  disconnectCb();
+  if (primaryEx() !== "cb") return;
   let ws; try { ws = new WebSocket(CB_WS); } catch (e) { return setTimeout(connectCb, cbRetry); }
+  cbWs = ws;
   ws.onopen = () => { cbRetry = 1000; const bk = S.books.cb; bk.bids.clear(); bk.asks.clear(); bk.ready = false;
     ws.send(JSON.stringify({ type: "subscribe", product_ids: ["BTC-USD"], channels: ["ticker", "matches", "level2_batch"] })); };
   ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } const f = S.feed.cb; f.ok = true; f.last = Date.now();
@@ -320,8 +378,79 @@ function connectCb() {
     else if (m.type === "snapshot") { const bk = S.books.cb; bk.bids.clear(); bk.asks.clear(); for (const [p, s] of m.bids) bk.bids.set(+p, +s); for (const [p, s] of m.asks) bk.asks.set(+p, +s); bk.ready = true; }
     else if (m.type === "l2update") for (const [side, p, s] of m.changes) applyLevel("cb", side === "buy" ? "bid" : "ask", +p, +s);
   };
-  ws.onclose = () => { S.feed.cb.ok = false; S.books.cb.ready = false; setTimeout(connectCb, cbRetry); cbRetry = Math.min(cbRetry * 2, 15000); };
+  ws.onclose = () => { if (ws !== cbWs) return; S.feed.cb.ok = false; S.books.cb.ready = false; if (primaryEx() !== "cb") return; setTimeout(connectCb, cbRetry); cbRetry = Math.min(cbRetry * 2, 15000); };
   ws.onerror = () => { try { ws.close(); } catch {} };
+}
+
+// ---------- Binance US (BTCUSDT) ----------
+// Official docs also list wss://stream.binance.us:9443; port 443 on the same host is used here because some networks block 9443.
+let bnWs = null, bnRetry = 1000, bnBuf = [], bnSync = false, bnLastU = null;
+function disconnectBn() {
+  const ws = bnWs; bnWs = null; bnSync = false; bnBuf = []; bnLastU = null;
+  S.feed.bn.ok = false; const bk = S.books.bn; bk.ready = false; bk.bids.clear(); bk.asks.clear();
+  if (ws) { try { ws.onclose = ws.onmessage = ws.onerror = null; ws.close(); } catch {} }
+}
+function connectBn() {
+  disconnectBn();
+  if (primaryEx() !== "bn") return;
+  let ws; try { ws = new WebSocket(BN_WS + "?streams=" + BN_STREAMS); } catch (e) { return setTimeout(connectBn, bnRetry); }
+  bnWs = ws; bnBuf = []; bnSync = false; bnLastU = null;
+  ws.onopen = () => { bnRetry = 1000; syncBnBook(); };
+  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; }
+    const d = m.data || m, stream = m.stream || "";
+    const f = S.feed.bn; f.ok = true; f.last = Date.now();
+    if (d.e === "aggTrade" || stream.endsWith("@aggTrade")) onTrade("bn", !d.m, +d.q, +d.p, String(d.a));
+    else if (d.e === "depthUpdate" || stream.includes("@depth")) { if (!bnSync) { bnBuf.push(d); return; } applyBnDepth(d); }
+    else if (stream.endsWith("@bookTicker") || (d.s && d.b != null && d.a != null && d.B != null && d.A != null)) {
+      if (primaryEx() === "bn") { S.bid = +d.b; S.ask = +d.a; if (!S.price) S.price = (S.bid + S.ask) / 2; }
+    }
+  };
+  ws.onclose = () => { if (ws !== bnWs) return; S.feed.bn.ok = false; S.books.bn.ready = false; bnSync = false; if (primaryEx() !== "bn") return; setTimeout(connectBn, bnRetry); bnRetry = Math.min(bnRetry * 2, 15000); };
+  ws.onerror = () => { try { ws.close(); } catch {} };
+}
+function applyBnDepth(d) {
+  if (bnLastU != null && d.u <= bnLastU) return;
+  if (bnLastU != null && d.U > bnLastU + 1) { bnSync = false; S.books.bn.ready = false; setTimeout(syncBnBook, 400); return; }
+  for (const [p, s] of d.b || []) applyLevel("bn", "bid", +p, +s);
+  for (const [p, s] of d.a || []) applyLevel("bn", "ask", +p, +s);
+  bnLastU = d.u;
+}
+async function syncBnBook() {
+  if (primaryEx() !== "bn" || !bnWs) return;
+  try {
+    const r = await fetch(BN_REST + "/depth?symbol=" + BN_SYM + "&limit=1000", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const snap = await r.json();
+    if (primaryEx() !== "bn" || !bnWs) return;
+    const bk = S.books.bn; bk.bids.clear(); bk.asks.clear();
+    for (const [p, s] of snap.bids) bk.bids.set(+p, +s);
+    for (const [p, s] of snap.asks) bk.asks.set(+p, +s);
+    const last = snap.lastUpdateId;
+    const applyBuf = (buf) => {
+      for (const d of buf) {
+        if (d.u <= bnLastU) continue;
+        if (d.U > bnLastU + 1) return false;
+        for (const [p, s] of d.b || []) applyLevel("bn", "bid", +p, +s);
+        for (const [p, s] of d.a || []) applyLevel("bn", "ask", +p, +s);
+        bnLastU = d.u;
+      }
+      return true;
+    };
+    let buf = (bnBuf || []).filter((d) => d.u > last); bnBuf = [];
+    if (buf.length && !(buf[0].U <= last + 1 && buf[0].u >= last + 1)) { setTimeout(syncBnBook, 500); return; }
+    bnLastU = last;
+    if (!applyBuf(buf)) { setTimeout(syncBnBook, 500); return; }
+    if (bnBuf.length) { buf = bnBuf.filter((d) => d.u > bnLastU); bnBuf = []; if (!applyBuf(buf)) { setTimeout(syncBnBook, 500); return; } }
+    bk.ready = true; bnSync = true;
+  } catch (e) { setTimeout(() => { if (primaryEx() === "bn") syncBnBook(); }, 2000); }
+}
+function applyFeed(next) {
+  next = next === "cb" ? "cb" : "bn";
+  const prev = cfg.feed; cfg.feed = next; localStorage.setItem("primaryFeed", next);
+  if ($("sFeed") && $("sFeed").value !== next) $("sFeed").value = next;
+  if (prev === next && ((next === "bn" && bnWs) || (next === "cb" && cbWs))) return;
+  if (next === "bn") { disconnectCb(); connectBn(); } else { disconnectBn(); connectCb(); }
+  S.sigma1m = null; loadCandles();
 }
 // ---------- Kraken v2 ----------
 let krRetry = 1000;
@@ -342,10 +471,18 @@ function connectKr() {
 }
 // ---------- candles (volatility, fallback target, chart backfill) ----------
 async function loadCandles() {
-  try { const r = await fetch(CB_REST + "/candles?granularity=60", { cache: "no-store" }); if (!r.ok) return;
-    const c = await r.json(); S.candles = c.map((x) => [x[0] * 1000, x[3], x[2], x[1], x[4]]).sort((a, b) => a[0] - b[0]); // [t,o,h,l,c]
+  try {
+    let rows;
+    if (cfg.feed === "bn") {
+      const r = await fetch(BN_REST + "/klines?symbol=" + BN_SYM + "&interval=1m&limit=61", { cache: "no-store" }); if (!r.ok) return;
+      rows = (await r.json()).map((x) => [x[0], +x[1], +x[2], +x[3], +x[4]]); // [t,o,h,l,c]
+    } else {
+      const r = await fetch(CB_REST + "/candles?granularity=60", { cache: "no-store" }); if (!r.ok) return;
+      rows = (await r.json()).map((x) => [x[0] * 1000, x[3], x[2], x[1], x[4]]);
+    }
+    S.candles = rows.sort((a, b) => a[0] - b[0]);
     const cl = S.candles.slice(-61).map((x) => x[4]); const rs = []; for (let i = 1; i < cl.length; i++) rs.push(Math.log(cl[i] / cl[i - 1]));
-    const mu = rs.reduce((a, b) => a + b, 0) / rs.length; S.sigma1m = Math.sqrt(rs.reduce((a, b) => a + (b - mu) ** 2, 0) / (rs.length - 1));
+    if (rs.length > 2) { const mu = rs.reduce((a, b) => a + b, 0) / rs.length; S.sigma1m = Math.sqrt(rs.reduce((a, b) => a + (b - mu) ** 2, 0) / (rs.length - 1)); }
     if (!S.price) S.price = cl[cl.length - 1];
   } catch (e) {}
 }
@@ -356,10 +493,10 @@ function priceAt(ms) { const s = Math.floor(ms / 1000);
 // ---------- window + target ----------
 function windowNow(now) { const q = 900000; const open = Math.floor(now / q) * q; return { open, close: open + q }; }
 function autoTarget(open) {
-  // Kalshi's target = 60-second average of the index just before the window opens. Approximate with Coinbase.
+  // Kalshi's target = 60-second average of the index just before the window opens. Approximate with the primary feed.
   const ps = S.hist.filter((b) => b.s * 1000 >= open - 60000 && b.s * 1000 < open && b.price).map((b) => b.price);
-  if (ps.length >= 30) return { v: ps.reduce((a, b) => a + b, 0) / ps.length, src: "Coinbase 60-s avg before open" };
-  const c = S.candles.find((x) => x[0] === open - 60000); if (c) return { v: (c[1] + c[2] + c[3] + c[4]) / 4, src: "Coinbase minute before open (approx.)" };
+  if (ps.length >= 30) return { v: ps.reduce((a, b) => a + b, 0) / ps.length, src: feedName() + " 60-s avg before open" };
+  const c = S.candles.find((x) => x[0] === open - 60000); if (c) return { v: (c[1] + c[2] + c[3] + c[4]) / 4, src: feedName() + " minute before open (approx.)" };
   return null;
 }
 // ---------- Kalshi (optional, needs a proxy: Kalshi blocks browsers) ----------
@@ -384,7 +521,7 @@ async function kalshiLoop() {
 // ---------- meters ----------
 function sumHist(n, f) { let a = 0; for (let i = Math.max(0, S.hist.length - n); i < S.hist.length; i++) a += f(S.hist[i]); return a; }
 function depth(pct) { const m = mid(); if (!m) return null; let b = 0, a = 0; const lo = m * (1 - pct), hi = m * (1 + pct);
-  for (const ex of ["cb", "kr"]) { const bk = S.books[ex]; if (!bk.ready) continue; for (const [p, s] of bk.bids) if (p >= lo) b += s; for (const [p, s] of bk.asks) if (p <= hi) a += s; }
+  for (const ex of [primaryEx(), "kr"]) { const bk = S.books[ex]; if (!bk.ready) continue; for (const [p, s] of bk.bids) if (p >= lo) b += s; for (const [p, s] of bk.asks) if (p <= hi) a += s; }
   return { b, a }; }
 function computeMeters() {
   const R = {}; const sig = S.sigma1m || 0.0006; const sig1s = sig / Math.sqrt(60);
@@ -410,13 +547,30 @@ function computeMeters() {
   const b30 = sumHist(30, (b) => b.buy), s30 = sumHist(30, (b) => b.sell), r30 = r(30), bk1 = d1 && d1.a + d1.b > 0 ? imb(d1.b, d1.a) : 0;
   R.scalp = 0.30 * imb(b10, s10) + 0.20 * imb(b30, s30) + 0.20 * bk1 + 0.15 * Math.tanh(r10 / (sig1s * Math.sqrt(10))) + 0.15 * Math.tanh(r30 / (sig1s * Math.sqrt(30)));
   R.scalpDet = `10s taker ${sgn(imb(b10, s10) * 100)} · book ${sgn(bk1 * 100)} · 30s ${sgn(r30 * 1e4, 1)} bp`;
+  R.drive = (d5 && d5.a + d5.b > 0 ? 0.7 * imb(d5.b, d5.a) : 0) + 0.3 * imb(b60, s60);
+  R.driveDet = d5 ? `±0.5% book ${sgn(imb(d5.b, d5.a) * 100)} · 60s taker ${sgn(imb(b60, s60) * 100)}` : "warming up";
+  S.drive = { d5, tBuy: b60, tSell: s60, walls: driveWalls(), ready: !!(d5 && (S.books[primaryEx()].ready || S.books.kr.ready)) };
   R.all = WEIGHTS.book * R.book + WEIGHTS.oflow * R.oflow + WEIGHTS.taker * R.taker + WEIGHTS.whale * R.whale + WEIGHTS.mom * R.mom + WEIGHTS.trend * R.trend;
   const a = 0.35; for (const k of Object.keys(S.meters)) S.meters[k] = S.meters[k] * (1 - a) + 100 * (R[k] || 0) * a;
   S.raw = R;
 }
 
+function driveWalls() {
+  const m = mid(); if (!m) return { bid: null, ask: null, mid: m };
+  const lo = m * (1 - DRIVE_WALL), hi = m * (1 + DRIVE_WALL);
+  const bidMap = new Map(), askMap = new Map();
+  for (const ex of [primaryEx(), "kr"]) {
+    const bk = S.books[ex]; if (!bk.ready) continue;
+    for (const [p, s] of bk.bids) if (p >= lo && p <= m + 1e-9) { const k = Math.floor(p / DRIVE_BUCKET) * DRIVE_BUCKET; bidMap.set(k, (bidMap.get(k) || 0) + s); }
+    for (const [p, s] of bk.asks) if (p <= hi && p >= m - 1e-9) { const k = Math.floor(p / DRIVE_BUCKET) * DRIVE_BUCKET; askMap.set(k, (askMap.get(k) || 0) + s); }
+  }
+  const maxOf = (map) => { let bp = null, bs = 0; for (const [p, s] of map) if (s > bs) { bp = p; bs = s; } return bp == null ? null : { price: bp, size: bs, dist: bp - m }; };
+  return { bid: maxOf(bidMap), ask: maxOf(askMap), mid: m };
+}
+
 // ---------- gauges ----------
 const word = (s) => s >= 40 ? "Strong bull" : s >= 12 ? "Bullish" : s > -12 ? "Neutral" : s > -40 ? "Bearish" : "Strong bear";
+const driveWord = (s) => s >= 40 ? "Buys driving" : s >= 12 ? "Buy pressure" : s > -12 ? "Balanced" : s > -40 ? "Sell pressure" : "Sells driving";
 const gauges = {};
 function makeGauge(el, name, leftLab = "Bear", rightLab = "Bull") {
   el.innerHTML = `${name ? `<div class="gname">${name}</div>` : ""}<svg viewBox="0 0 200 118"><defs><linearGradient id="g${el.id}" x1="0" x2="1"><stop offset="0" stop-color="#ef4444"/><stop offset=".5" stop-color="#3a4352"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
@@ -526,8 +680,12 @@ function scalp(now, E) {
 function render() {
   const now = Date.now(); B(); confirmBigAdds(); computeMeters();
   $("clock").textContent = new Date(now).toLocaleTimeString();
-  for (const ex of ["cb", "kr"]) { const f = S.feed[ex], age = (now - f.last) / 1000, D = ex === "cb" ? "Cb" : "Kr";
-    $("d" + D).className = "dot " + (f.ok && age < 5 ? "ok" : f.ok ? "mid" : "bad"); $("f" + D).textContent = f.ok ? (age < 5 ? "live" : "stale") : "connecting"; }
+  const prim = primaryEx(); const fp = S.feed[prim], ageP = (now - fp.last) / 1000;
+  $("nPrim").textContent = feedName();
+  $("dPrim").className = "dot " + (fp.ok && ageP < 5 ? "ok" : fp.ok ? "mid" : "bad"); $("fPrim").textContent = fp.ok ? (ageP < 5 ? "live" : "stale") : "connecting";
+  { const f = S.feed.kr, age = (now - f.last) / 1000;
+    $("dKr").className = "dot " + (f.ok && age < 5 ? "ok" : f.ok ? "mid" : "bad"); $("fKr").textContent = f.ok ? (age < 5 ? "live" : "stale") : "connecting"; }
+  $("flowNote").textContent = `Book changes within ±0.25% of price, ${feedName()} + Kraken. "Pulled" = size removed minus what was filled.`;
   $("dK").className = "dot " + (S.k.ok ? "ok" : "mid"); $("fK").textContent = S.k.ok ? (S.k.market ? "live" : "waiting for market") : "auto (no proxy)";
   // meters
   for (const [k] of METERS) setGauge("m_" + k, S.meters[k], word(S.meters[k]), S.raw[k + "Det"]);
@@ -550,7 +708,42 @@ function render() {
   $("earlyNote").style.display = !cfg.late && E.elapsed != null && E.elapsed >= 1 && E.elapsed < 6 ? "" : "none"; $("strength").className = "strength " + (E.side > 0 ? "pos" : E.side < 0 ? "neg" : "");
   $("why").textContent = E.why || (S.price ? "Waiting for target and volatility…" : "Connecting to live order books…");
   renderScalp(scalp(tnow, E), E);
+  renderDrive();
   renderFlowTable(); renderPrice(E, now); renderFlowChart(); renderTape(now);
+}
+function btcUsd(sz, px) { if (sz == null || !isFinite(sz)) return "—"; return `${sz.toFixed(sz >= 10 ? 1 : 2)} BTC · ${px ? usd(sz * px, 0) : "—"}`; }
+function renderDrive() {
+  const v = S.meters.drive, D = S.drive, px = mid() || S.price;
+  const c = $("drCall");
+  if (!D || !D.ready) {
+    c.textContent = "—"; c.className = "callword wait"; $("drStrength").textContent = "";
+    $("drWhy").textContent = "Waiting for live order books…";
+    if (gauges.gDrive) setGauge("gDrive", v || 0, "Warming up", "");
+    return;
+  }
+  const w = driveWord(v);
+  c.textContent = v >= 12 ? "BUYS" : v <= -12 ? "SELLS" : "EVEN";
+  c.className = "callword " + (v >= 12 ? "up" : v <= -12 ? "down" : "wait");
+  $("drStrength").textContent = w; $("drStrength").className = "strength " + (v >= 12 ? "pos" : v <= -12 ? "neg" : "");
+  $("drWhy").textContent = `Resting bids vs asks within ±0.5% of mid on ${feedName()} + Kraken, blended with 60-second taker flow. Updates every second.`;
+  setGauge("gDrive", v, w, S.raw.driveDet || "");
+  const d5 = D.d5 || { b: 0, a: 0 }; const tot = d5.b + d5.a;
+  $("drBids").innerHTML = `<span class="pos">${btcUsd(d5.b, px)}</span>`;
+  $("drAsks").innerHTML = `<span class="neg">${btcUsd(d5.a, px)}</span>`;
+  $("drTBuy").innerHTML = `<span class="pos">${btcUsd(D.tBuy, px)}</span>`;
+  $("drTSell").innerHTML = `<span class="neg">${btcUsd(D.tSell, px)}</span>`;
+  const bpct = tot > 0 ? 100 * d5.b / tot : 50, apct = tot > 0 ? 100 * d5.a / tot : 50;
+  $("drSplit").innerHTML = `<i class="buy" style="width:${bpct.toFixed(1)}%"></i><i class="sell" style="width:${apct.toFixed(1)}%"></i>`;
+  $("drSplitB").textContent = `Buys ${bpct.toFixed(0)}%`; $("drSplitA").textContent = `Sells ${apct.toFixed(0)}%`;
+  const wall = (el, side, w) => {
+    if (!w) { el.innerHTML = `<span>${side === "bid" ? "Biggest bid" : "Biggest ask"}</span><span>—</span>`; return; }
+    const dist = w.dist, cls = side === "bid" ? "pos" : "neg";
+    el.innerHTML = `<span>${side === "bid" ? "Biggest bid" : "Biggest ask"} <span class="px ${cls}">${usd(w.price, 0)}</span></span>
+      <span class="${cls}">${w.size.toFixed(2)} BTC · ${usd(w.size * (w.price || px), 0)}</span>
+      <span class="sub">${dist >= 0 ? "+" : "−"}${usd(Math.abs(dist), 0)} from spot · $10 bucket</span>`;
+  };
+  wall($("drBidWall"), "bid", D.walls && D.walls.bid);
+  wall($("drAskWall"), "ask", D.walls && D.walls.ask);
 }
 function renderScalp(C, E) {
   const nm = (s) => s > 0 ? "Up" : "Down"; const c = $("scCall"); c.textContent = C.call;
@@ -610,20 +803,24 @@ let lastTape = -1;
 function renderTape(now) { const n = S.whales.length ? S.whales[0].t : 0; if (n === lastTape) return; lastTape = n; if (!S.whales.length) return;
   $("tape").innerHTML = S.whales.slice(0, 25).map((e) => { const bull = (e.kind === "trade" && e.side === "buy") || (e.kind === "add" && e.side === "bid") || (e.kind === "pull" && e.side === "ask");
     const what = e.kind === "trade" ? `Taker ${e.side.toUpperCase()}` : `${e.side === "bid" ? "Bid" : "Ask"} ${e.kind === "add" ? "added" : "pulled"}`;
-    return `<div><span>${tstr(e.t, true)} <span class="tag">${e.ex === "cb" ? "CB" : "KR"}</span></span><span class="${bull ? "pos" : "neg"}">${what} ${e.size.toFixed(2)}</span><span>${usd(e.price, 0)}</span></div>`; }).join(""); }
+    return `<div><span>${tstr(e.t, true)} <span class="tag">${e.ex === "cb" ? "CB" : e.ex === "bn" ? "BN" : "KR"}</span></span><span class="${bull ? "pos" : "neg"}">${what} ${e.size.toFixed(2)}</span><span>${usd(e.price, 0)}</span></div>`; }).join(""); }
 
 // ---------- boot ----------
 function init() {
-  makeGauge($("gEntry"), "", "Down", "Up"); makeGauge($("gAll"), ""); makeGauge($("gScalp"), "", "Down", "Up");
+  makeGauge($("gEntry"), "", "Down", "Up"); makeGauge($("gAll"), ""); makeGauge($("gScalp"), "", "Down", "Up"); makeGauge($("gDrive"), "", "Sells", "Buys");
   $("meters").innerHTML = METERS.map(([k]) => `<div class="meter gwrap" id="m_${k}"></div>`).join("");
   for (const [k, n] of METERS) makeGauge($("m_" + k), n);
   $("sWT").value = cfg.wt; $("sWO").value = cfg.wo; $("sThr").value = cfg.thr; $("sProxy").value = cfg.proxy;
+  $("sFeed").value = cfg.feed;
   $("sScBuy").value = cfg.scBuy; $("sScSell").value = cfg.scSell; $("sScMin").value = cfg.scMin; $("sScHold").value = cfg.scHold;
+  $("sFeed").onchange = () => applyFeed($("sFeed").value);
   $("sSave").onclick = () => { cfg.wt = +$("sWT").value || 1; cfg.wo = +$("sWO").value || 10; cfg.thr = +$("sThr").value || 5; cfg.proxy = $("sProxy").value.trim();
     cfg.scBuy = +$("sScBuy").value || SC_DEF.buy; cfg.scSell = +$("sScSell").value || SC_DEF.sell; cfg.scMin = +$("sScMin").value >= 0 && $("sScMin").value !== "" ? +$("sScMin").value : SC_DEF.min; cfg.scHold = +$("sScHold").value || SC_DEF.hold;
     for (const k of ["scBuy", "scSell", "scMin", "scHold"]) localStorage.setItem(k, cfg[k]); S.sc = null;
-    localStorage.setItem("wt", cfg.wt); localStorage.setItem("wo", cfg.wo); localStorage.setItem("thr", cfg.thr); localStorage.setItem("kalshiProxy", cfg.proxy); S.k.base = null; S.k.nextProbe = 0; kalshiLoop(); };
-  connectCb(); connectKr(); loadCandles(); kalshiLoop();
+    localStorage.setItem("wt", cfg.wt); localStorage.setItem("wo", cfg.wo); localStorage.setItem("thr", cfg.thr); localStorage.setItem("kalshiProxy", cfg.proxy); S.k.base = null; S.k.nextProbe = 0; kalshiLoop();
+    applyFeed($("sFeed").value); };
+  if (cfg.feed === "cb") connectCb(); else connectBn();
+  connectKr(); loadCandles(); kalshiLoop();
   setInterval(render, 1000); setInterval(loadCandles, 60000); setInterval(kalshiLoop, 5000);
   setInterval(() => { const cut = Date.now() - 120000; for (const [k, a] of S.agg) if (a.t < cut) S.agg.delete(k); }, 30000);
 }
